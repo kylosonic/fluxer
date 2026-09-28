@@ -746,7 +746,16 @@ fn owner_elsewhere(server: Server) -> Option(Atom) {
 
 fn admit(server: Server, input: Input(Monitor)) -> Option(Input(Monitor)) {
   case input, state.is_moving(server.state) {
-    protocol.ConnectSession(target, status, afk, mobile, guilds, targets, reply),
+    protocol.ConnectSession(
+      target,
+      status,
+      afk,
+      mobile,
+      activities,
+      guilds,
+      targets,
+      reply,
+    ),
       False
     -> {
       counters.session_visibility(afk)
@@ -756,6 +765,7 @@ fn admit(server: Server, input: Input(Monitor)) -> Option(Input(Monitor)) {
           status:,
           afk:,
           mobile:,
+          activities:,
           guilds:,
           targets:,
           monitor: monitor_session(target),

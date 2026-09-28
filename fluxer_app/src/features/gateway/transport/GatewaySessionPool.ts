@@ -362,6 +362,7 @@ class GatewaySessionPool {
 			presence.afk,
 			presence.mobile,
 			presence.custom_status,
+			presence.activities,
 		);
 	}
 

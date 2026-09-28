@@ -49,6 +49,7 @@ pub type PublishedV1 {
     display: Int,
     custom_status_key: BitArray,
     custom_status_wire: BitArray,
+    activities_wire: Option(BitArray),
   )
 }
 
@@ -62,6 +63,7 @@ pub type CarriedSessionV1 {
     status: String,
     afk: Bool,
     mobile: Bool,
+    activities: Option(BitArray),
   )
 }
 
@@ -169,6 +171,7 @@ pub type InboxV1 {
     status: String,
     afk: Bool,
     mobile: Bool,
+    activities: Option(BitArray),
     guilds: List(Int),
     targets: List(Int),
     reply: SubjectV1,
@@ -180,6 +183,7 @@ pub type InboxV1 {
     afk: Bool,
     mobile: Bool,
     custom_status: OpValueV1,
+    activities: Option(Option(BitArray)),
   )
   SubscribeTargetsV1(users: List(Int))
   UnsubscribeTargetsV1(users: List(Int))

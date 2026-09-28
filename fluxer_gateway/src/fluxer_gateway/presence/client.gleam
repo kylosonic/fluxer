@@ -47,6 +47,7 @@ pub type SessionConnect {
     status: Status,
     afk: Bool,
     mobile: Bool,
+    activities: Option(RawJson),
     custom_status: Option(RawJson),
     settings_invisible: Bool,
     user: User,
@@ -150,6 +151,7 @@ fn connect_input(
     status: request.status,
     afk: request.afk,
     mobile: request.mobile,
+    activities: request.activities,
     guilds: start.guilds,
     targets: start.targets,
     reply:,
@@ -192,6 +194,17 @@ pub fn session_update(
   mobile: Bool,
   custom: Option(RawJson),
 ) -> Nil {
+  session_update_with_activities(link, status, afk, mobile, custom, None)
+}
+
+pub fn session_update_with_activities(
+  link: PresenceLink,
+  status: Status,
+  afk: Bool,
+  mobile: Bool,
+  custom: Option(RawJson),
+  activities: Option(Option(RawJson)),
+) -> Nil {
   process.send(
     link.inbox,
     Update(
@@ -200,6 +213,7 @@ pub fn session_update(
       afk:,
       mobile:,
       custom_status: custom_status.op_value(custom),
+      activities:,
     ),
   )
 }

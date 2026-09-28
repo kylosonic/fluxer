@@ -35,7 +35,31 @@ pub fn status_changed(
   custom_status custom_status: BitArray,
   user_wire user_wire: BitArray,
 ) -> PresenceEvent {
-  let wire = payload.status_wire(shown, custom_status, user_wire)
+  status_changed_with_activities(
+    user:,
+    version:,
+    display: shown,
+    custom_status:,
+    activities: None,
+    user_wire:,
+  )
+}
+
+pub fn status_changed_with_activities(
+  user user: Int,
+  version version: Version,
+  display shown: Display,
+  custom_status custom_status: BitArray,
+  activities activities: Option(BitArray),
+  user_wire user_wire: BitArray,
+) -> PresenceEvent {
+  let wire =
+    payload.status_wire_with_activities(
+      shown,
+      custom_status,
+      activities,
+      user_wire,
+    )
   PresenceEvent(
     kind: StatusChanged,
     user:,

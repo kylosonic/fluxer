@@ -36,6 +36,7 @@ import {
 	type GatewayWireTransport,
 } from '@app/features/gateway/transport/GatewayWireTransport';
 import {Logger, LogLevel} from '@app/features/platform/utils/AppLogger';
+import type {Activity} from '@app/features/presence/state/Activity';
 import type {GatewayCustomStatusPayload} from '@app/features/user/state/CustomStatus';
 import type {GatewayErrorCode} from '@fluxer/constants/src/GatewayConstants';
 import {GatewayCloseCodes, GatewayOpcodes} from '@fluxer/constants/src/GatewayConstants';
@@ -100,6 +101,7 @@ interface GatewayPresence {
 	afk: boolean;
 	mobile: boolean;
 	custom_status?: GatewayCustomStatusPayload | null;
+	activities?: ReadonlyArray<Activity>;
 }
 
 export interface GatewayVoiceStateUpdateParams {
@@ -600,6 +602,7 @@ export class GatewaySocket extends EventEmitter<GatewaySocketEvents> {
 		afk?: boolean,
 		mobile?: boolean,
 		customStatus?: GatewayCustomStatusPayload | null,
+		activities?: ReadonlyArray<Activity>,
 	): void {
 		const current = this.options.presence;
 		this.options.presence = {
@@ -607,6 +610,7 @@ export class GatewaySocket extends EventEmitter<GatewaySocketEvents> {
 			afk: afk ?? current?.afk ?? false,
 			mobile: mobile ?? current?.mobile ?? false,
 			custom_status: customStatus === undefined ? current?.custom_status : customStatus,
+			activities: activities === undefined ? current?.activities : activities,
 		};
 		if (!this.isConnected()) return;
 		this.sendPayload({
@@ -616,6 +620,7 @@ export class GatewaySocket extends EventEmitter<GatewaySocketEvents> {
 				...(afk !== undefined && {afk}),
 				...(mobile !== undefined && {mobile}),
 				...(customStatus !== undefined && {custom_status: customStatus}),
+				...(activities !== undefined && {activities}),
 			},
 		});
 	}

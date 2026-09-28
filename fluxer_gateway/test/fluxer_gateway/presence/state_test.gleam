@@ -64,6 +64,7 @@ fn connect(
         status: Online,
         afk: False,
         mobile: False,
+        activities: None,
         guilds: id_set.empty(),
         targets: id_set.empty(),
         monitor:,
@@ -87,6 +88,7 @@ fn update(
       afk: False,
       mobile: False,
       custom_status: custom_status.OpAbsent,
+      activities: None,
     ),
     2000,
   )
@@ -218,6 +220,7 @@ pub fn handoff_revives_lost_session_with_fresh_monitor_test() {
           status: Online,
           afk: False,
           mobile: False,
+          activities: None,
         ),
       ],
       validating: None,
@@ -395,6 +398,7 @@ pub fn custom_status_validation_is_generation_checked_test() {
         afk: False,
         mobile: False,
         custom_status: custom_status.OpMap(value),
+        activities: None,
       ),
       0,
     )
@@ -544,6 +548,7 @@ fn carrying(refs: List(SessionRef)) -> protocol.StartRequest {
             status: Online,
             afk: False,
             mobile: False,
+            activities: None,
           )
         }),
         validating: None,

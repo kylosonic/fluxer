@@ -305,6 +305,9 @@ export interface ElectronAPI {
 		options: SetDesktopTroubleshootingDisableModuleUpdatesOptions,
 	): Promise<DesktopTroubleshootingSettings>;
 	getStreamerModeCaptureAppStatus?(): Promise<StreamerModeCaptureAppStatus>;
+	getRichPresenceActivities?(): Promise<unknown>;
+	onRichPresenceActivities?(callback: (activities: unknown) => void): () => void;
+	popupHelpMenu?(): Promise<void>;
 	getInitialDeepLink(): Promise<string | null>;
 	onDeepLink(callback: (url: string) => void): () => void;
 	onTextareaContextMenu(callback: (params: TextareaContextMenuParams) => void): () => void;

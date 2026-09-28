@@ -267,6 +267,16 @@ export type TrayActionPayload =
 			action: 'toggle-custom-css';
 	  };
 
+export interface RichPresenceActivity {
+	name: string;
+	type: number;
+	details?: string;
+	state?: string;
+	timestamps?: {
+		start?: number;
+		end?: number;
+	};
+}
 export interface ElectronAPI {
 	platform: NodeJS.Platform;
 	buildChannel: BuildChannel;
@@ -347,6 +357,8 @@ export interface ElectronAPI {
 	showNotification: (options: NotificationOptions) => Promise<NotificationResult>;
 	shouldPlayNotificationSound: () => Promise<boolean>;
 	getStreamerModeCaptureAppStatus: () => Promise<StreamerModeCaptureAppStatus>;
+	getRichPresenceActivities: () => Promise<Array<RichPresenceActivity>>;
+	onRichPresenceActivities: (callback: (activities: Array<RichPresenceActivity>) => void) => () => void;
 	closeNotification: (id: string) => void;
 	closeNotifications: (ids: Array<string>) => void;
 	onNotificationClick: (callback: (id: string, url: string | null, accountKey: string | null) => void) => () => void;

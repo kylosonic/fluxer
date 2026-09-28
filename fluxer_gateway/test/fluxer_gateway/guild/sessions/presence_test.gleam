@@ -14,6 +14,7 @@ import fluxer_gateway/nif
 import gleam/dict
 import gleam/erlang/process
 import gleam/option.{None, Some}
+import gleeunit/should
 
 fn fixture() -> GuildState {
   let assert Ok(Nil) = nif.load()
@@ -74,6 +75,42 @@ pub fn released_user_drops_cached_presence_row_test() {
   assert !table.is_interested(sessions, 2)
   assert table.presence_row(sessions, 2) == None
   assert table.presence_count(sessions) == 0
+}
+
+pub fn guild_presence_carries_activities_and_hides_them_offline_test() {
+  let state = fixture()
+  let assert Ok(user) = id.user_id(2)
+  let assert Some(owner) = guild_state.member(state, user)
+  let wire =
+    raw_json.wrap(<<
+      "{\"status\":\"online\",\"activities\":[{\"name\":\"Fluxer\",\"type\":0}]}":utf8,
+    >>)
+  let online =
+    presence.new(
+      user:,
+      status: presence.Online,
+      mobile: False,
+      afk: False,
+      custom_status: None,
+      wire:,
+    )
+    |> row.from_presence(owner)
+  let assert Ok(activities) = raw_json.field(row.to_raw(online), "activities")
+  raw_json.to_bits(activities)
+  |> should.equal(<<"[{\"name\":\"Fluxer\",\"type\":0}]":utf8>>)
+
+  let offline =
+    presence.new(
+      user:,
+      status: presence.Offline,
+      mobile: False,
+      afk: False,
+      custom_status: None,
+      wire:,
+    )
+    |> row.from_presence(owner)
+  raw_json.field(row.to_raw(offline), "activities")
+  |> should.equal(Error(Nil))
 }
 
 fn whole(text: String) -> data_decode.Collection {

@@ -164,6 +164,7 @@ pub fn connect_request(
     status:,
     afk: False,
     mobile: False,
+    activities: None,
     custom_status:,
     settings_invisible: invisible,
     user: user.new(

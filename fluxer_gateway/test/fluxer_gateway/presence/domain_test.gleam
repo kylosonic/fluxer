@@ -241,3 +241,16 @@ pub fn payload_wire_test() {
     "{\"afk\":false,\"custom_status\":null,\"mobile\":false,\"status\":\"offline\",\"user\":{\"id\":\"9\"}}",
   >>)
 }
+
+pub fn payload_wire_includes_activities_test() {
+  let shown = display.new(status: Online, mobile: False, afk: False)
+  payload.status_wire_with_activities(
+    shown,
+    <<"null">>,
+    Some(<<"[{\"name\":\"Fluxer\",\"type\":0}]">>),
+    <<"{\"id\":1}">>,
+  )
+  |> should.equal(<<
+    "{\"afk\":false,\"custom_status\":null,\"activities\":[{\"name\":\"Fluxer\",\"type\":0}],\"mobile\":false,\"status\":\"online\",\"user\":{\"id\":1}}",
+  >>)
+}

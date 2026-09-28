@@ -79,6 +79,7 @@ pub type PresenceSent {
     status: Status,
     afk: Bool,
     mobile: Bool,
+    activities: Option(RawJson),
     custom_status: Option(RawJson),
     targets: Set(Int),
   )
@@ -110,6 +111,7 @@ pub type State {
     resume_status: Status,
     afk: Bool,
     mobile: Bool,
+    activities: Option(RawJson),
     custom_status: Option(RawJson),
     settings_invisible: Bool,
     socket: Socket,

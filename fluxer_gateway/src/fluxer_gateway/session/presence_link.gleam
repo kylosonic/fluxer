@@ -59,6 +59,7 @@ pub fn connect(state: State, attempt: Int) -> State {
           status: state.status,
           afk: state.afk,
           mobile: state.mobile,
+          activities: state.activities,
           custom_status: state.custom_status,
           settings_invisible: state.settings_invisible,
           user: state.user,
@@ -73,6 +74,7 @@ pub fn connect(state: State, attempt: Int) -> State {
           status: state.status,
           afk: state.afk,
           mobile: state.mobile,
+          activities: state.activities,
           custom_status: state.custom_status,
           targets: friends
             |> set.union(group_dm_recipients)
@@ -131,19 +133,31 @@ fn catch_up(state: State, sent: Option(PresenceSent)) -> State {
         sent.status == state.status
         && sent.afk == state.afk
         && sent.mobile == state.mobile
+        && sent.activities == state.activities
         && sent.custom_status == state.custom_status
       {
         True -> Nil
         False ->
-          push_update(state, case sent.custom_status == state.custom_status {
-            True -> None
-            False -> Some(custom_value(state.custom_status))
-          })
+          push_update(
+            state,
+            case sent.custom_status == state.custom_status {
+              True -> None
+              False -> Some(custom_value(state.custom_status))
+            },
+            case sent.activities == state.activities {
+              True -> None
+              False -> Some(state.activities)
+            },
+          )
       }
       sync_targets(State(..state, presence_targets: sent.targets))
     }
     None -> {
-      push_update(state, Some(custom_value(state.custom_status)))
+      push_update(
+        state,
+        Some(custom_value(state.custom_status)),
+        Some(state.activities),
+      )
       sync_targets(State(..state, presence_targets: set.new()))
     }
   }
@@ -262,10 +276,21 @@ pub fn on_down(state: State, monitor: Monitor) -> Option(State) {
   }
 }
 
-pub fn push_update(state: State, custom: Option(RawJson)) -> Nil {
+pub fn push_update(
+  state: State,
+  custom: Option(RawJson),
+  activities: Option(Option(RawJson)),
+) -> Nil {
   case state.presence {
     PresenceUp(link, _) ->
-      client.session_update(link, state.status, state.afk, state.mobile, custom)
+      client.session_update_with_activities(
+        link,
+        state.status,
+        state.afk,
+        state.mobile,
+        custom,
+        activities,
+      )
     _ -> Nil
   }
 }

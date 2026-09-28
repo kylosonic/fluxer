@@ -50,6 +50,7 @@ pub type Seed {
     resume_status: Status,
     afk: Bool,
     mobile: Bool,
+    activities: Option(RawJson),
     custom_status: Option(RawJson),
     settings_invisible: Bool,
     guilds: List(GuildId),
@@ -225,6 +226,7 @@ pub fn from_api(
     resume_status: status,
     afk: option.map(requested, fn(p) { p.afk }) |> option.unwrap(False),
     mobile: identify.mobile,
+    activities: None,
     custom_status:,
     settings_invisible: False,
     guilds: list.append(

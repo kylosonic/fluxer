@@ -234,10 +234,20 @@ fn adopt(
   let adopted =
     list.zip(carried.sessions, monitors)
     |> list.fold(sessions.empty(), fn(acc, pair) {
-      let #(CarriedSession(session:, status:, afk:, mobile:), monitor) = pair
+      let #(
+        CarriedSession(session:, status:, afk:, mobile:, activities:),
+        monitor,
+      ) = pair
       sessions.upsert(
         acc,
-        sessions.entry(session:, status:, afk:, mobile:, monitor:),
+        sessions.entry_with_activities(
+          session:,
+          status:,
+          afk:,
+          mobile:,
+          activities:,
+          monitor:,
+        ),
       ).0
     })
   let #(generation, validation) = case carried.validating {
@@ -349,8 +359,8 @@ fn portable(state: State(a), input: Input(a)) -> Result(Input(b), Nil) {
       Ok(protocol.RepointSession(session, from))
     protocol.Repoint(session, from, _) ->
       Ok(protocol.RepointSession(session, from))
-    protocol.Update(session, status, afk, mobile, custom) ->
-      Ok(protocol.Update(session, status, afk, mobile, custom))
+    protocol.Update(session, status, afk, mobile, custom, activities) ->
+      Ok(protocol.Update(session, status, afk, mobile, custom, activities))
     protocol.SubscribeTargets(users) -> Ok(protocol.SubscribeTargets(users))
     protocol.UnsubscribeTargets(users) -> Ok(protocol.UnsubscribeTargets(users))
     protocol.UserDispatch(id, event, data, parsed) ->
@@ -376,8 +386,8 @@ fn dispatch(
       session_down(state, monitor, ending, now_ms)
     protocol.Disconnect(session, owner) ->
       disconnect(state, session, owner, now_ms)
-    protocol.Update(session, status, afk, mobile, custom) ->
-      update(state, session, status, afk, mobile, custom, now_ms)
+    protocol.Update(session, status, afk, mobile, custom, activities) ->
+      update(state, session, status, afk, mobile, custom, activities, now_ms)
     protocol.SubscribeTargets(users) -> add_targets(state, users)
     protocol.UnsubscribeTargets(users) -> remove_targets(state, users)
     protocol.Foreign(incoming) -> foreign(state, incoming)
@@ -588,18 +598,26 @@ fn publish(
     sessions.flatten(state.sessions, invisible: state.settings_invisible)
   let external = display.external(shown)
   let #(key, wire) = visible_custom_status(state, shown, now_ms)
-  let published = Published(external, key, wire)
+  let published =
+    Published(
+      external,
+      key,
+      wire,
+      sessions.activities(state.sessions, state.settings_invisible)
+        |> option.map(raw_json.to_bits),
+    )
   let #(state, timer) = rearm(state, now_ms, fired)
   let #(state, sent) = case force || state.last != Some(published) {
     False -> #(state, [])
     True -> {
       let next = version.next(state.version)
       let outgoing =
-        event.status_changed(
+        event.status_changed_with_activities(
           user: state.user,
           version: next,
           display: external,
           custom_status: wire,
+          activities: published.activities_wire,
           user_wire: profile.wire(state.profile),
         )
       #(
@@ -675,11 +693,12 @@ fn connect(
   let state = State(..state, sessions: cleared, grace:)
   let before = sessions.live_refs(state.sessions)
   let added =
-    sessions.entry(
+    sessions.entry_with_activities(
       session: request.session,
       status: request.status,
       afk: request.afk,
       mobile: request.mobile,
+      activities: request.activities,
       monitor: request.monitor,
     )
   let #(next, outcome) = sessions.upsert(state.sessions, added)
@@ -1066,6 +1085,7 @@ fn update(
   afk: Bool,
   mobile: Bool,
   custom: custom_status.OpValue,
+  activities: Option(Option(RawJson)),
   now_ms: Int,
 ) -> #(State(monitor), List(Effect(monitor))) {
   let compared = case state.validation {
@@ -1091,7 +1111,14 @@ fn update(
     }
   }
   let #(state, replaced) = case
-    sessions.set_state(state.sessions, session, status, afk, mobile)
+    sessions.set_state_with_activities(
+      state.sessions,
+      session,
+      status,
+      afk,
+      mobile,
+      activities,
+    )
   {
     Ok(#(next, True)) -> {
       let state = State(..state, sessions: next)
@@ -1264,11 +1291,12 @@ fn user_update(
         True -> {
           let next = version.next(state.version)
           let outgoing =
-            event.status_changed(
+            event.status_changed_with_activities(
               user: state.user,
               version: next,
               display: published.display,
               custom_status: published.custom_status_wire,
+              activities: published.activities_wire,
               user_wire: profile.wire(change.profile),
             )
           #(
@@ -1605,12 +1633,21 @@ fn adopt_handoff(
         list.zip(carried.sessions, monitors)
         |> list.fold(#(state.sessions, False, []), fn(acc, pair) {
           let #(current, changed, demonitors) = acc
-          let #(CarriedSession(session:, status:, afk:, mobile:), monitor) =
-            pair
+          let #(
+            CarriedSession(session:, status:, afk:, mobile:, activities:),
+            monitor,
+          ) = pair
           let #(current, outcome) =
             sessions.upsert_carried(
               current,
-              sessions.entry(session:, status:, afk:, mobile:, monitor:),
+              sessions.entry_with_activities(
+                session:,
+                status:,
+                afk:,
+                mobile:,
+                activities:,
+                monitor:,
+              ),
             )
           case outcome {
             sessions.Added -> #(current, True, demonitors)
@@ -1725,6 +1762,7 @@ fn snapshot(state: State(monitor)) -> StartRequest {
           status: sessions.entry_status(e),
           afk: sessions.entry_afk(e),
           mobile: sessions.entry_mobile(e),
+          activities: sessions.entry_activities(e),
         )
       }),
     )),

@@ -481,6 +481,7 @@ export class PooledGatewayConnection {
 					afk: presence.afk,
 					mobile: presence.mobile,
 					custom_status: presence.custom_status,
+					...(presence.activities !== undefined && {activities: presence.activities}),
 				},
 			}),
 			compression,

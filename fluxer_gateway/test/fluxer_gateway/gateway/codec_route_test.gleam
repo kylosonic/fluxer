@@ -7,6 +7,8 @@ import fluxer_gateway/gateway/codec
 import fluxer_gateway/gateway/opcode
 import gleam/dynamic/decode
 import gleam/json
+import gleam/list
+import gleeunit/should
 
 fn data(text: String) {
   let assert Ok(value) = json.parse(text, decode.dynamic)
@@ -35,6 +37,37 @@ pub fn presence_keeps_custom_status_test() {
     == Ok("hi")
   assert decode.run(normalised, decode.at(["status"], decode.string))
     == Ok("online")
+}
+
+pub fn presence_normalizes_and_caps_activities_test() {
+  let assert Ok(normalised) =
+    codec.presence(data(
+      "{\"status\":\"online\",\"activities\":["
+      <> "{\"name\":\"  Game  \",\"type\":9,\"details\":\"Round 1\",\"timestamps\":{\"start\":123}},"
+      <> "{\"name\":\"Song\",\"type\":2},"
+      <> "{\"name\":\"Video\",\"type\":3},"
+      <> "{\"name\":\"Fourth\"},"
+      <> "{\"name\":\"Fifth\"},"
+      <> "{\"name\":\"Sixth\"},"
+      <> "{\"type\":0},"
+      <> "\"junk\"]}",
+    ))
+  let decoder = {
+    use activities <- decode.field("activities", decode.list(decode.dynamic))
+    decode.success(activities)
+  }
+  let assert Ok(found) = decode.run(normalised, decoder)
+  list.length(found) |> should.equal(5)
+  let assert [first, ..] = found
+  decode.run(first, {
+    use name <- decode.field("name", decode.string)
+    use kind <- decode.field("type", decode.int)
+    use details <- decode.field("details", decode.string)
+    decode.success(#(name, kind, details))
+  })
+  |> should.equal(Ok(#("Game", 0, "Round 1")))
+  decode.run(first, decode.at(["timestamps", "start"], decode.int))
+  |> should.equal(Ok(123))
 }
 
 pub fn presence_rejects_test() {

@@ -151,6 +151,7 @@ fn init(start: Start) -> actor.Initialised(State, Message, SessionRef) {
       resume_status: seed.resume_status,
       afk: seed.afk,
       mobile: seed.mobile,
+      activities: seed.activities,
       custom_status: seed.custom_status,
       settings_invisible: seed.settings_invisible,
       socket:,
@@ -668,6 +669,7 @@ type PresenceChange {
     status: Option(Status),
     afk: Option(Bool),
     mobile: Option(Bool),
+    activities: Option(Option(RawJson)),
     custom_status: Option(Option(RawJson)),
   )
 }
@@ -697,13 +699,25 @@ fn presence_change_decoder() -> Decoder(PresenceChange) {
   )
   use afk <- decode.then(optional_bool("afk"))
   use mobile <- decode.then(optional_bool("mobile"))
+  use activities <- decode.optional_field(
+    "activities",
+    None,
+    decode.optional(payload.raw())
+      |> decode.map(Some),
+  )
   use custom_status <- decode.optional_field(
     "custom_status",
     None,
     decode.optional(payload.raw())
       |> decode.map(Some),
   )
-  decode.success(PresenceChange(status:, afk:, mobile:, custom_status:))
+  decode.success(PresenceChange(
+    status:,
+    afk:,
+    mobile:,
+    activities:,
+    custom_status:,
+  ))
 }
 
 fn presence_update(state: State, data: Dynamic) -> State {
@@ -722,13 +736,21 @@ fn apply_presence(state: State, change: PresenceChange) -> State {
       status:,
       afk: option.unwrap(change.afk, state.afk),
       mobile: option.unwrap(change.mobile, state.mobile),
+      activities: option.unwrap(
+        activity_value(change.activities),
+        state.activities,
+      ),
       custom_status: option.unwrap(change.custom_status, state.custom_status),
       resume_status: case status {
         presence.Offline -> state.resume_status
         _ -> status
       },
     )
-  presence_link.push_update(state, custom_status_op(change.custom_status))
+  presence_link.push_update(
+    state,
+    custom_status_op(change.custom_status),
+    activity_value(change.activities),
+  )
   case st.push_hold(state) == previous_hold {
     True -> Nil
     False -> guilds.send_push_hold(state)
@@ -741,6 +763,19 @@ fn custom_status_op(change: Option(Option(RawJson))) -> Option(RawJson) {
     None -> None
     Some(None) -> Some(raw_json.null())
     Some(Some(custom)) -> Some(custom)
+  }
+}
+
+fn activity_value(change: Option(Option(RawJson))) -> Option(Option(RawJson)) {
+  case change {
+    None -> None
+    Some(None) -> Some(None)
+    Some(Some(raw)) ->
+      case raw_json.items(raw) {
+        Ok([]) -> Some(None)
+        Ok(items) -> Some(Some(raw_json.array(items)))
+        Error(Nil) -> Some(None)
+      }
   }
 }
 
@@ -790,7 +825,7 @@ fn resume(
       }
       case presence_link.is_linked(state) {
         True -> {
-          presence_link.push_update(state, None)
+          presence_link.push_update(state, None, None)
           Ok(state)
         }
         False -> Ok(presence_link.force_reconnect(state))
@@ -1030,6 +1065,7 @@ fn export(state: State, speaks_moves: Bool) -> Seed {
     resume_status: state.resume_status,
     afk: state.afk,
     mobile: state.mobile,
+    activities: state.activities,
     custom_status: state.custom_status,
     settings_invisible: state.settings_invisible,
     guilds: links.guild_ids(state.links),
@@ -1101,6 +1137,7 @@ fn on_internal(state: State, message: Internal) -> Step {
               status: Some(presence.Offline),
               afk: None,
               mobile: None,
+              activities: None,
               custom_status: None,
             ),
           ))

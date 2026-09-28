@@ -4,6 +4,7 @@ import fluxer_gateway/core/id
 import fluxer_gateway/presence/display.{type Display}
 import fluxer_gateway/presence/status
 import gleam/bit_array
+import gleam/option.{type Option, None, Some}
 
 fn bool(value: Bool) -> BitArray {
   case value {
@@ -16,14 +17,27 @@ fn quoted(text: String) -> BitArray {
   <<"\"":utf8, text:utf8, "\"":utf8>>
 }
 
-fn guild_head(shown: Display, custom_status: BitArray) -> BitArray {
-  bit_array.concat([
+fn guild_head(
+  shown: Display,
+  custom_status: BitArray,
+  activities: Option(BitArray),
+) -> BitArray {
+  let base = [
     <<"{\"afk\":":utf8>>,
     bool(display.afk(shown)),
     <<",\"custom_status\":":utf8>>,
     custom_status,
-    <<",":utf8>>,
-  ])
+  ]
+  case activities {
+    Some(wire) ->
+      bit_array.concat([
+        bit_array.concat(base),
+        <<",\"activities\":":utf8>>,
+        wire,
+        <<",":utf8>>,
+      ])
+    None -> bit_array.concat([bit_array.concat(base), <<",":utf8>>])
+  }
 }
 
 fn guild_tail(shown: Display, user_wire: BitArray) -> BitArray {
@@ -43,8 +57,17 @@ pub fn status_wire(
   custom_status: BitArray,
   user_wire: BitArray,
 ) -> BitArray {
+  status_wire_with_activities(shown, custom_status, None, user_wire)
+}
+
+pub fn status_wire_with_activities(
+  shown: Display,
+  custom_status: BitArray,
+  activities: Option(BitArray),
+  user_wire: BitArray,
+) -> BitArray {
   bit_array.append(
-    guild_head(shown, custom_status),
+    guild_head(shown, custom_status, activities),
     guild_tail(shown, user_wire),
   )
 }

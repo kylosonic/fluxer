@@ -125,7 +125,7 @@ fn carried_request(user: Int, session: scn.FakeSession) -> StartRequest {
     carried: Some(
       Carried(
         version: current_version,
-        last: Some(Published(shown, <<"null":utf8>>, <<"null":utf8>>)),
+        last: Some(Published(shown, <<"null":utf8>>, <<"null":utf8>>, None)),
         current: Some(event.status_changed(
           user:,
           version: current_version,
@@ -141,6 +141,7 @@ fn carried_request(user: Int, session: scn.FakeSession) -> StartRequest {
             status: Online,
             afk: False,
             mobile: False,
+            activities: None,
           ),
         ],
         validating: None,

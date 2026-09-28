@@ -64,12 +64,18 @@ fn carried_request(
     carried: Some(
       Carried(
         version: current_version,
-        last: Some(Published(shown, <<"null":utf8>>, <<"null":utf8>>)),
+        last: Some(Published(shown, <<"null":utf8>>, <<"null":utf8>>, None)),
         current: Some(current),
         temporary_guilds: id_set.from_list(temporary),
         push: push_buffer.new(),
         sessions: list.map(sessions, fn(fake) {
-          CarriedSession(session: fake.ref, status:, afk: False, mobile: False)
+          CarriedSession(
+            session: fake.ref,
+            status:,
+            afk: False,
+            mobile: False,
+            activities: None,
+          )
         }),
         validating: None,
         delivered:,

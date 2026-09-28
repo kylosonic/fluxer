@@ -2,7 +2,7 @@
 
 import fluxer_gateway/core/id.{type UserId}
 import fluxer_gateway/core/raw_json.{type RawJson}
-import gleam/option.{type Option, None}
+import gleam/option.{type Option, None, Some}
 
 pub type Status {
   Online
@@ -98,6 +98,13 @@ pub fn afk(presence: Presence) -> Bool {
 
 pub fn custom_status(presence: Presence) -> Option(RawJson) {
   presence.custom_status
+}
+
+pub fn activities(presence: Presence) -> Option(RawJson) {
+  case raw_json.field(presence.wire, "activities") {
+    Ok(found) -> Some(found)
+    Error(Nil) -> None
+  }
 }
 
 pub fn wire(presence: Presence) -> RawJson {

@@ -7,6 +7,7 @@ import Authentication from '@app/features/auth/state/Authentication';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {initializeDesktopTrayBridge} from '@app/features/platform/utils/DesktopTrayBridge';
 import {loadLazyModule} from '@app/features/platform/utils/LazyModuleLoader';
+import {startRichPresenceBridge} from '@app/features/platform/utils/RichPresenceBridge';
 import ThemeLibrary from '@app/features/theme/state/ThemeLibrary';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
@@ -53,12 +54,14 @@ export function useDesktopElectronBridges(): void {
 		});
 		startLiveResizeTracking();
 		const disposeTrayBridge = initializeDesktopTrayBridge();
+		const disposeRichPresence = startRichPresenceBridge();
 		return () => {
 			unsubZoomIn?.();
 			unsubZoomOut?.();
 			unsubZoomReset?.();
 			unsubOpenSettings?.();
 			disposeTrayBridge?.();
+			disposeRichPresence();
 			disposeLinkedFileSync();
 			disposeFolderSync();
 		};

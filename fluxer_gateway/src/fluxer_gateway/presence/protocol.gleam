@@ -38,11 +38,18 @@ pub type Published {
     display: Display,
     custom_status_key: BitArray,
     custom_status_wire: BitArray,
+    activities_wire: Option(BitArray),
   )
 }
 
 pub type CarriedSession {
-  CarriedSession(session: SessionRef, status: Status, afk: Bool, mobile: Bool)
+  CarriedSession(
+    session: SessionRef,
+    status: Status,
+    afk: Bool,
+    mobile: Bool,
+    activities: Option(RawJson),
+  )
 }
 
 pub type Doom {
@@ -83,6 +90,7 @@ pub type ConnectRequest(monitor) {
     status: Status,
     afk: Bool,
     mobile: Bool,
+    activities: Option(RawJson),
     guilds: IdSet,
     targets: IdSet,
     monitor: monitor,
@@ -144,6 +152,7 @@ pub type Input(monitor) {
     status: Status,
     afk: Bool,
     mobile: Bool,
+    activities: Option(RawJson),
     guilds: IdSet,
     targets: IdSet,
     reply: Subject(ConnectReply),
@@ -159,6 +168,7 @@ pub type Input(monitor) {
     afk: Bool,
     mobile: Bool,
     custom_status: OpValue,
+    activities: Option(Option(RawJson)),
   )
   SubscribeTargets(users: IdSet)
   UnsubscribeTargets(users: IdSet)
@@ -221,20 +231,30 @@ pub fn handoff_exit() -> Dynamic {
 
 pub fn retag(input: Input(a)) -> Result(Input(b), Nil) {
   case input {
-    ConnectSession(session:, status:, afk:, mobile:, guilds:, targets:, reply:) ->
+    ConnectSession(
+      session:,
+      status:,
+      afk:,
+      mobile:,
+      activities:,
+      guilds:,
+      targets:,
+      reply:,
+    ) ->
       Ok(ConnectSession(
         session:,
         status:,
         afk:,
         mobile:,
+        activities:,
         guilds:,
         targets:,
         reply:,
       ))
     Disconnect(session:, owner:) -> Ok(Disconnect(session:, owner:))
     RepointSession(session:, from:) -> Ok(RepointSession(session:, from:))
-    Update(session:, status:, afk:, mobile:, custom_status:) ->
-      Ok(Update(session:, status:, afk:, mobile:, custom_status:))
+    Update(session:, status:, afk:, mobile:, custom_status:, activities:) ->
+      Ok(Update(session:, status:, afk:, mobile:, custom_status:, activities:))
     SubscribeTargets(users) -> Ok(SubscribeTargets(users))
     UnsubscribeTargets(users) -> Ok(UnsubscribeTargets(users))
     Foreign(event) -> Ok(Foreign(event))

@@ -164,6 +164,11 @@ pub fn session_presence(state: State) -> presence.Presence {
       list.append(base, [#("custom_status", raw_json.to_json(custom))])
     None -> base
   }
+  let fields = case state.activities, presence.is_online(state.status) {
+    Some(found), True ->
+      list.append(fields, [#("activities", raw_json.to_json(found))])
+    _, _ -> fields
+  }
   presence.new(
     user: state.user_id,
     status: state.status,

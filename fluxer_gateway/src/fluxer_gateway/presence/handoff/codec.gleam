@@ -178,6 +178,7 @@ fn carried_v1(carried: Carried) -> CarriedV1 {
         display: display.to_int(published.display),
         custom_status_key: published.custom_status_key,
         custom_status_wire: published.custom_status_wire,
+        activities_wire: published.activities_wire,
       )
     }),
     current: option.map(carried.current, event_v1),
@@ -189,6 +190,7 @@ fn carried_v1(carried: Carried) -> CarriedV1 {
         status: core_presence.status_to_wire(found.status),
         afk: found.afk,
         mobile: found.mobile,
+        activities: option.map(found.activities, raw_json.to_bits),
       )
     }),
     validating: option.map(carried.validating, custom_status_v1),
@@ -245,6 +247,7 @@ fn published_of(wire: PublishedV1) -> Result(protocol.Published, String) {
     display: shown,
     custom_status_key: wire.custom_status_key,
     custom_status_wire: wire.custom_status_wire,
+    activities_wire: wire.activities_wire,
   )
 }
 
@@ -253,7 +256,13 @@ fn carried_session_of(
 ) -> Result(protocol.CarriedSession, String) {
   use session <- result.try(session_ref_of(wire.session))
   use status <- result.map(status_of(wire.status))
-  CarriedSession(session:, status:, afk: wire.afk, mobile: wire.mobile)
+  CarriedSession(
+    session:,
+    status:,
+    afk: wire.afk,
+    mobile: wire.mobile,
+    activities: option.map(wire.activities, raw_json.wrap),
+  )
 }
 
 fn doom_of(
@@ -562,6 +571,7 @@ fn inbox_v1(value: Input(a)) -> Result(InboxV1, Nil) {
       status:,
       afk:,
       mobile:,
+      activities:,
       guilds:,
       targets:,
       reply:,
@@ -571,6 +581,7 @@ fn inbox_v1(value: Input(a)) -> Result(InboxV1, Nil) {
         status: core_presence.status_to_wire(status),
         afk:,
         mobile:,
+        activities: option.map(activities, raw_json.to_bits),
         guilds: id_set.to_list(guilds),
         targets: id_set.to_list(targets),
         reply: terms.subject(reply),
@@ -580,13 +591,23 @@ fn inbox_v1(value: Input(a)) -> Result(InboxV1, Nil) {
         session_id: session.session_id_to_string(found),
         owner: terms.subject(owner),
       ))
-    protocol.Update(session: found, status:, afk:, mobile:, custom_status:) ->
+    protocol.Update(
+      session: found,
+      status:,
+      afk:,
+      mobile:,
+      custom_status:,
+      activities:,
+    ) ->
       Ok(wire_v1.UpdateV1(
         session_id: session.session_id_to_string(found),
         status: core_presence.status_to_wire(status),
         afk:,
         mobile:,
         custom_status: op_value_v1(custom_status),
+        activities: option.map(activities, fn(found) {
+          option.map(found, raw_json.to_bits)
+        }),
       ))
     protocol.SubscribeTargets(users) ->
       Ok(wire_v1.SubscribeTargetsV1(id_set.to_list(users)))
@@ -641,6 +662,7 @@ fn input(wire: InboxV1) -> Result(Input(Nil), String) {
       status:,
       afk:,
       mobile:,
+      activities:,
       guilds:,
       targets:,
       reply:,
@@ -653,6 +675,7 @@ fn input(wire: InboxV1) -> Result(Input(Nil), String) {
         status:,
         afk:,
         mobile:,
+        activities: option.map(activities, raw_json.wrap),
         guilds: id_set.from_list(guilds),
         targets: id_set.from_list(targets),
         reply:,
@@ -663,7 +686,14 @@ fn input(wire: InboxV1) -> Result(Input(Nil), String) {
       use owner <- result.map(terms.to_subject(owner))
       protocol.Disconnect(session: found, owner:)
     }
-    wire_v1.UpdateV1(session_id:, status:, afk:, mobile:, custom_status:) -> {
+    wire_v1.UpdateV1(
+      session_id:,
+      status:,
+      afk:,
+      mobile:,
+      custom_status:,
+      activities:,
+    ) -> {
       use found <- result.try(session_id_of(session_id))
       use status <- result.map(status_of(status))
       protocol.Update(
@@ -672,6 +702,9 @@ fn input(wire: InboxV1) -> Result(Input(Nil), String) {
         afk:,
         mobile:,
         custom_status: op_value_of(custom_status),
+        activities: option.map(activities, fn(found) {
+          option.map(found, raw_json.wrap)
+        }),
       )
     }
     wire_v1.SubscribeTargetsV1(users) ->
@@ -784,10 +817,12 @@ fn published_decoder() -> Decoder(PublishedV1) {
   use display <- decode.field(1, decode.int)
   use custom_status_key <- decode.field(2, decode.bit_array)
   use custom_status_wire <- decode.field(3, decode.bit_array)
+  use activities_wire <- decode.field(4, terms.option(decode.bit_array))
   decode.success(wire_v1.PublishedV1(
     display:,
     custom_status_key:,
     custom_status_wire:,
+    activities_wire:,
   ))
 }
 
@@ -805,7 +840,14 @@ fn carried_session_decoder() -> Decoder(CarriedSessionV1) {
   use status <- decode.field(2, decode.string)
   use afk <- decode.field(3, decode.bool)
   use mobile <- decode.field(4, decode.bool)
-  decode.success(wire_v1.CarriedSessionV1(session:, status:, afk:, mobile:))
+  use activities <- decode.field(5, terms.option(decode.bit_array))
+  decode.success(wire_v1.CarriedSessionV1(
+    session:,
+    status:,
+    afk:,
+    mobile:,
+    activities:,
+  ))
 }
 
 fn pending_push_decoder() -> Decoder(PendingPushV1) {
@@ -1038,14 +1080,16 @@ fn tagged_inbox_decoder() -> Decoder(InboxV1) {
       use status <- decode.field(2, decode.string)
       use afk <- decode.field(3, decode.bool)
       use mobile <- decode.field(4, decode.bool)
-      use guilds <- decode.field(5, int_list())
-      use targets <- decode.field(6, int_list())
-      use reply <- decode.field(7, terms.subject_wire())
+      use activities <- decode.field(5, terms.option(decode.bit_array))
+      use guilds <- decode.field(6, int_list())
+      use targets <- decode.field(7, int_list())
+      use reply <- decode.field(8, terms.subject_wire())
       decode.success(wire_v1.ConnectSessionV1(
         session:,
         status:,
         afk:,
         mobile:,
+        activities:,
         guilds:,
         targets:,
         reply:,
@@ -1062,12 +1106,17 @@ fn tagged_inbox_decoder() -> Decoder(InboxV1) {
       use afk <- decode.field(3, decode.bool)
       use mobile <- decode.field(4, decode.bool)
       use custom_status <- decode.field(5, op_value_decoder())
+      use activities <- decode.field(
+        6,
+        terms.option(terms.option(decode.bit_array)),
+      )
       decode.success(wire_v1.UpdateV1(
         session_id:,
         status:,
         afk:,
         mobile:,
         custom_status:,
+        activities:,
       ))
     }
     "subscribe_targets_v1" -> {

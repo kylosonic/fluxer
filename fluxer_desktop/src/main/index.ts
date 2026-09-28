@@ -100,6 +100,7 @@ import {
 } from '@electron/main/NativeHardwareEncoder';
 import {type NativeModulePreflightResult, runNativeModulePreflight} from '@electron/main/NativeModulePreflight';
 import {isPrivilegedRendererDocumentSender} from '@electron/main/PrivilegedRendererDocuments';
+import {startRichPresence, stopRichPresence} from '@electron/main/RichPresence';
 import {settleShutdownCleanups} from '@electron/main/ShutdownCleanup';
 import {cleanupLinuxChromiumSpellcheckDictionaries} from '@electron/main/Spellcheck';
 import {registerUpdater} from '@electron/main/Updater';
@@ -523,6 +524,7 @@ export function initializeMainWindowStartup(): void {
 		} catch (error) {
 			log.error('[Shutdown] Failed to close the desktop outbound HTTP client:', error);
 		}
+		stopRichPresence();
 		cleanupIpcHandlers({quitting: true});
 		cleanupGlobalShortcuts();
 		cleanupNativeAudio();
@@ -721,6 +723,11 @@ export async function startMainApp(
 			runStartupPhase('ipc-handlers', registerIpcHandlers);
 		} catch (error) {
 			log.error('[Init] Failed to register IPC handlers:', error);
+		}
+		try {
+			runStartupPhase('rich-presence', startRichPresence);
+		} catch (error) {
+			log.error('[Init] Failed to start rich presence:', error);
 		}
 		try {
 			runStartupPhase('api-attachment-authorization', registerApiAttachmentAuthorizationIpc);

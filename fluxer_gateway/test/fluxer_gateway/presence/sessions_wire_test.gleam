@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import fluxer_gateway/core/id
-import fluxer_gateway/core/presence.{type Status, Dnd, Idle, Offline, Online}
+import fluxer_gateway/core/presence.{
+  type Status, Dnd, Idle, Invisible, Offline, Online,
+}
+import fluxer_gateway/core/raw_json
 import fluxer_gateway/core/session
 import fluxer_gateway/presence/sessions
 import gleam/bit_array
@@ -9,7 +12,9 @@ import gleam/bytes_tree
 import gleam/erlang/process
 import gleam/int
 import gleam/list
+import gleam/option.{Some}
 import gleam/string
+import gleeunit/should
 
 fn session_id(n: Int) -> session.SessionId {
   let text = string.pad_start(int.to_string(n), 32, "0")
@@ -126,4 +131,45 @@ pub fn replace_wire_sorts_many_sessions_test() {
     |> list.map(fn(n) { "," <> row(padded(n), False, False, "idle") })
   assert wire(found, False)
     == "[" <> row("all", False, False, "idle") <> string.concat(rows) <> "]"
+}
+
+pub fn activities_flatten_and_hide_invisible_sessions_test() {
+  let assert Ok(user) = id.user_id(1_000_000_000_000_000)
+  let first =
+    sessions.entry_with_activities(
+      session: session.SessionRef(
+        id: session_id(1),
+        user:,
+        inbox: process.new_subject(),
+      ),
+      status: Online,
+      afk: False,
+      mobile: False,
+      activities: Some(
+        raw_json.wrap(<<
+          "[{\"name\":\"One\"},{\"name\":\"Two\"},{\"name\":\"Three\"}]":utf8,
+        >>),
+      ),
+      monitor: Nil,
+    )
+  let hidden =
+    sessions.entry_with_activities(
+      session: session.SessionRef(
+        id: session_id(2),
+        user:,
+        inbox: process.new_subject(),
+      ),
+      status: Invisible,
+      afk: False,
+      mobile: False,
+      activities: Some(raw_json.wrap(<<"[{\"name\":\"Hidden\"}]":utf8>>)),
+      monitor: Nil,
+    )
+  let found = sessions.upsert(sessions.empty(), first).0
+  let found = sessions.upsert(found, hidden).0
+  let assert Some(activities) = sessions.activities(found, False)
+  raw_json.to_bits(activities)
+  |> should.equal(<<
+    "[{\"name\":\"One\"},{\"name\":\"Two\"},{\"name\":\"Three\"}]":utf8,
+  >>)
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import fluxer_gateway/core/presence.{type Status, Offline}
+import fluxer_gateway/core/presence.{type Status, Invisible, Offline}
+import fluxer_gateway/core/raw_json.{type RawJson}
 import fluxer_gateway/core/session.{
   type SessionId, type SessionInbox, type SessionRef,
 }
@@ -9,6 +10,7 @@ import fluxer_gateway/presence/status as status_rules
 import gleam/bytes_tree.{type BytesTree}
 import gleam/erlang/process.{type Subject}
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/order
 import gleam/result
 
@@ -24,6 +26,7 @@ pub opaque type SessionEntry(monitor) {
     status: Status,
     afk: Bool,
     mobile: Bool,
+    activities: Option(RawJson),
     monitor: monitor,
     liveness: Liveness,
     id_wire: BitArray,
@@ -47,11 +50,23 @@ pub fn entry(
   mobile mobile: Bool,
   monitor monitor: monitor,
 ) -> SessionEntry(monitor) {
+  entry_with_activities(session, status, afk, mobile, None, monitor)
+}
+
+pub fn entry_with_activities(
+  session session: SessionRef,
+  status status: Status,
+  afk afk: Bool,
+  mobile mobile: Bool,
+  activities activities: Option(RawJson),
+  monitor monitor: monitor,
+) -> SessionEntry(monitor) {
   SessionEntry(
     session:,
     status:,
     afk:,
     mobile:,
+    activities:,
     monitor:,
     liveness: Live,
     id_wire: <<
@@ -84,6 +99,10 @@ pub fn entry_afk(entry: SessionEntry(monitor)) -> Bool {
 
 pub fn entry_mobile(entry: SessionEntry(monitor)) -> Bool {
   entry.mobile
+}
+
+pub fn entry_activities(entry: SessionEntry(monitor)) -> Option(RawJson) {
+  entry.activities
 }
 
 pub fn empty() -> Sessions(monitor) {
@@ -150,11 +169,31 @@ pub fn set_state(
   afk: Bool,
   mobile: Bool,
 ) -> Result(#(Sessions(monitor), Bool), Nil) {
+  set_state_with_activities(sessions, id, status, afk, mobile, None)
+}
+
+pub fn set_state_with_activities(
+  sessions: Sessions(monitor),
+  id: SessionId,
+  status: Status,
+  afk: Bool,
+  mobile: Bool,
+  activities activities: Option(Option(RawJson)),
+) -> Result(#(Sessions(monitor), Bool), Nil) {
   use old <- result.map(find(sessions, id))
-  case old.status == status && old.afk == afk && old.mobile == mobile {
+  let next_activities = option.unwrap(activities, old.activities)
+  case
+    old.status == status
+    && old.afk == afk
+    && old.mobile == mobile
+    && old.activities == next_activities
+  {
     True -> #(sessions, False)
     False -> #(
-      replace(sessions, SessionEntry(..old, status:, afk:, mobile:)),
+      replace(
+        sessions,
+        SessionEntry(..old, status:, afk:, mobile:, activities: next_activities),
+      ),
       True,
     )
   }
@@ -291,6 +330,33 @@ pub fn flatten(
     display.add(acc, state_of(e), invisible)
   })
   |> display.finish
+}
+
+pub fn activities(
+  sessions: Sessions(monitor),
+  invisible invisible: Bool,
+) -> Option(RawJson) {
+  let found =
+    sessions.entries
+    |> sort_ascending
+    |> list.filter(fn(entry) {
+      !invisible && entry.status != Offline && entry.status != Invisible
+    })
+    |> list.flat_map(fn(entry) {
+      entry.activities
+      |> option.then(fn(raw) {
+        case raw_json.items(raw) {
+          Ok(items) -> Some(items)
+          Error(Nil) -> None
+        }
+      })
+      |> option.unwrap([])
+    })
+    |> list.take(5)
+  case found {
+    [] -> None
+    _ -> Some(raw_json.array(found))
+  }
 }
 
 const sorted_inline_limit = 8

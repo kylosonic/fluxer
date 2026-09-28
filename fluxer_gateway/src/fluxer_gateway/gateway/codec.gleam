@@ -6,6 +6,7 @@ import fluxer_gateway/core/session.{type ClientOp, type Identify}
 import fluxer_gateway/gateway/identify.{type IdentifyError}
 import fluxer_gateway/gateway/opcode.{type Opcode}
 import fluxer_gateway/gateway/resume.{type ResumeDecodeError, type ResumeRequest}
+import fluxer_gateway/presence/activities
 import gleam/bit_array
 import gleam/dict
 import gleam/dynamic.{type Dynamic}
@@ -173,13 +174,21 @@ pub fn presence(data: Dynamic) -> Result(Dynamic, Nil) {
     #(dynamic.string("afk"), dynamic.bool(is_true(data, "afk"))),
     #(dynamic.string("mobile"), dynamic.bool(is_true(data, "mobile"))),
   ]
-  case field(data, "custom_status") {
+  let base = case field(data, "custom_status") {
     Some(custom_status) -> [
       #(dynamic.string("custom_status"), custom_status),
       ..base
     ]
     None -> base
   }
+  let base = case field(data, "activities") {
+    Some(raw) -> [
+      #(dynamic.string("activities"), activities.normalize(raw)),
+      ..base
+    ]
+    None -> base
+  }
+  base
   |> dynamic.properties
 }
 
